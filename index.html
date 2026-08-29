@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="theme-color" content="#0b1020" />
+<title>Explorador AC1D elemental</title>
+<style>
+  :root{
+    --bg:#0b1020;
+    --panel:#121a2e;
+    --panel2:#17213a;
+    --text:#eef3ff;
+    --muted:#9aa8c7;
+    --accent:#61dafb;
+    --cell0:#f6f7fb;
+    --cell1:#111827;
+    --gap:6px;
+    --radius:14px;
+  }
+
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{
+    margin:0;
+    width:100%;
+    height:100%;
+    background:var(--bg);
+    color:var(--text);
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif;
+    overflow:hidden;
+  }
+
+  body{
+    min-height:100dvh;
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+  }
+
+  .app{
+    height:calc(100dvh - max(16px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+    display:grid;
+    grid-template-rows:auto auto 1fr;
+    gap:var(--gap);
+    max-width:900px;
+    margin:0 auto;
+  }
+
+  .panel{
+    background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:var(--radius);
+    box-shadow:0 8px 24px rgba(0,0,0,.22);
+  }
+
+  /* 1) Configuración */
+  .controls{
+    padding:8px;
+    display:grid;
+    gap:7px;
+  }
+
+  .topline{
+    display:grid;
+    grid-template-columns:auto 76px 1fr auto auto;
+    align-items:center;
+    gap:6px;
+  }
+
+  .label{
+    font-size:12px;
+    color:var(--muted);
+    white-space:nowrap;
+  }
+
+  input[type="number"]{
+    width:76px;
+    min-height:34px;
+    border:1px solid rgba(255,255,255,.16);
+    background:#0d1528;
+    color:var(--text);
+    border-radius:10px;
+    padding:4px 8px;
+    font-size:16px;
+    font-weight:700;
+  }
+
+  button{
+    min-height:34px;
+    border:1px solid rgba(255,255,255,.14);
+    background:#16233e;
+    color:var(--text);
+    border-radius:10px;
+    padding:5px 9px;
+    font-size:13px;
+    font-weight:650;
+    touch-action:manipulation;
+  }
+  button:active{ transform:scale(.98); }
+  button.primary{ background:#1b5e74; border-color:#2b819c; }
+  button.active{ outline:2px solid var(--accent); }
+
+  .sliderWrap{
+    display:flex;
+    align-items:center;
+    gap:5px;
+    min-width:0;
+  }
+  input[type="range"]{ width:100%; min-width:70px; }
+
+  .ruleGrid{
+    display:grid;
+    grid-template-columns:repeat(8, minmax(34px, 1fr));
+    gap:4px;
+  }
+
+  .ruleBit{
+    display:flex;
+    flex-direction:column;
+    gap:3px;
+    align-items:center;
+    justify-content:center;
+    padding:4px 2px;
+    min-height:49px;
+    border-radius:9px;
+    background:#0e172b;
+    border:1px solid rgba(255,255,255,.08);
+    user-select:none;
+  }
+
+  .ruleBit .nb{
+    font:600 10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    color:var(--muted);
+  }
+
+  .ruleBit .bit{
+    width:25px;
+    height:25px;
+    border-radius:7px;
+    display:grid;
+    place-items:center;
+    font-weight:800;
+    font-size:14px;
+    border:1px solid rgba(255,255,255,.15);
+    background:#f6f7fb;
+    color:#111827;
+  }
+  .ruleBit[data-value="1"] .bit{
+    background:#111827;
+    color:#fff;
+  }
+
+  .colorsRow{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .colors{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:12px;
+    color:var(--muted);
+  }
+  input[type="color"]{
+    width:34px; height:28px; border:0; padding:0; background:none;
+  }
+
+  /* 2) Configuración actual */
+  .current{
+    padding:6px 7px;
+    display:grid;
+    grid-template-columns:1fr;
+    gap:4px;
+  }
+
+  .currentHeader{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    font-size:11px;
+    color:var(--muted);
+  }
+
+  canvas{
+    display:block;
+    width:100%;
+    image-rendering:pixelated;
+    touch-action:none;
+  }
+  #currentCanvas{
+    height:34px;
+    border-radius:8px;
+    background:#0a1020;
+  }
+
+  /* 3) Evolución */
+  .history{
+    min-height:0;
+    position:relative;
+    overflow:hidden;
+    padding:0;
+  }
+
+  #historyCanvas{
+    width:100%;
+    height:100%;
+    background:#0a1020;
+  }
+
+  .badge{
+    position:absolute;
+    right:7px;
+    top:7px;
+    padding:3px 7px;
+    border-radius:999px;
+    background:rgba(8,13,26,.7);
+    border:1px solid rgba(255,255,255,.08);
+    color:var(--muted);
+    font:600 10px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    pointer-events:none;
+    backdrop-filter:blur(5px);
+  }
+
+  @media (max-width:520px){
+    body{ padding:6px; }
+    .app{ gap:5px; }
+    .controls{ padding:6px; gap:5px; }
+    .topline{
+      grid-template-columns:auto 70px 1fr auto;
+    }
+    #stepBtn{ display:none; }
+    .ruleGrid{ gap:3px; }
+    .ruleBit{ min-height:45px; }
+    .ruleBit .nb{ font-size:9px; }
+    button{ padding:4px 7px; min-height:32px; font-size:12px; }
+    input[type="number"]{ min-height:32px; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+
+  <section class="panel controls" aria-label="Configuración de la regla">
+    <div class="topline">
+      <span class="label">Regla</span>
+      <input id="ruleNumber" type="number" min="0" max="255" value="110" inputmode="numeric" aria-label="Número de regla Wolfram" />
+      <div class="sliderWrap" title="Velocidad">
+        <span class="label">ms</span>
+        <input id="speed" type="range" min="20" max="700" step="10" value="90" />
+      </div>
+      <button id="playBtn" class="primary">▶</button>
+      <button id="stepBtn">+1</button>
+    </div>
+
+    <div id="ruleGrid" class="ruleGrid" aria-label="Tabla local 111 a 000"></div>
+
+    <div class="colorsRow">
+      <div class="colors">
+        <span>0</span><input id="color0" type="color" value="#f6f7fb" aria-label="Color del estado 0" />
+        <span>1</span><input id="color1" type="color" value="#111827" aria-label="Color del estado 1" />
+      </div>
+      <div>
+        <button id="singleBtn">Semilla</button>
+        <button id="randomBtn">Azar</button>
+        <button id="clearBtn">Limpiar</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel current" aria-label="Configuración actual">
+    <div class="currentHeader">
+      <span>Configuración actual · toca/arrastra para editar</span>
+      <span id="generationLabel">t = 0</span>
+    </div>
+    <canvas id="currentCanvas"></canvas>
+  </section>
+
+  <section class="panel history" aria-label="Evolución espacio-tiempo">
+    <canvas id="historyCanvas"></canvas>
+    <div class="badge" id="ruleBadge">Regla 110</div>
+  </section>
+
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const neighborhoods = ["111","110","101","100","011","010","001","000"];
+
+  const el = {
+    ruleNumber: document.getElementById("ruleNumber"),
+    speed: document.getElementById("speed"),
+    playBtn: document.getElementById("playBtn"),
+    stepBtn: document.getElementById("stepBtn"),
+    ruleGrid: document.getElementById("ruleGrid"),
+    color0: document.getElementById("color0"),
+    color1: document.getElementById("color1"),
+    singleBtn: document.getElementById("singleBtn"),
+    randomBtn: document.getElementById("randomBtn"),
+    clearBtn: document.getElementById("clearBtn"),
+    currentCanvas: document.getElementById("currentCanvas"),
+    historyCanvas: document.getElementById("historyCanvas"),
+    generationLabel: document.getElementById("generationLabel"),
+    ruleBadge: document.getElementById("ruleBadge"),
+  };
+
+  const cctx = el.currentCanvas.getContext("2d", {alpha:false});
+  const hctx = el.historyCanvas.getContext("2d", {alpha:false});
+
+  let rule = 110;
+  let bits = new Array(8).fill(0);
+  let cells = [];
+  let generation = 0;
+  let running = false;
+  let timer = null;
+  let dragging = false;
+  let dragValue = 1;
+
+  // En móvil buscamos celdas pequeñas (~90 en un ancho típico).
+  const TARGET_CELL_PX = 4.2;
+
+  function clampRule(v){
+    v = Number.parseInt(v, 10);
+    if (!Number.isFinite(v)) v = 0;
+    return Math.max(0, Math.min(255, v));
+  }
+
+  function ruleToBits(r){
+    // Convención Wolfram: bit 7 = 111, ..., bit 0 = 000.
+    return neighborhoods.map((_, i) => (r >> (7 - i)) & 1);
+  }
+
+  function bitsToRule(){
+    let r = 0;
+    bits.forEach((b, i) => { r |= (b & 1) << (7 - i); });
+    return r;
+  }
+
+  function buildRuleGrid(){
+    el.ruleGrid.innerHTML = "";
+    neighborhoods.forEach((nb, i) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "ruleBit";
+      item.dataset.index = i;
+      item.innerHTML = `<span class="nb">${nb}</span><span class="bit">0</span>`;
+      item.addEventListener("click", () => {
+        bits[i] = bits[i] ? 0 : 1;
+        rule = bitsToRule();
+        el.ruleNumber.value = rule;
+        syncRuleUI();
+        restartHistoryFromCurrent();
+      });
+      el.ruleGrid.appendChild(item);
+    });
+  }
+
+  function syncRuleUI(){
+    bits = ruleToBits(rule);
+    [...el.ruleGrid.children].forEach((item, i) => {
+      item.dataset.value = bits[i];
+      item.querySelector(".bit").textContent = bits[i];
+    });
+    el.ruleBadge.textContent = `Regla ${rule}`;
+  }
+
+  function resizeCanvases(preserve=true){
+    const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+
+    const old = preserve ? cells.slice() : [];
+    const cssW = Math.max(1, el.currentCanvas.clientWidth);
+    const cssH = Math.max(1, el.currentCanvas.clientHeight);
+
+    el.currentCanvas.width = Math.round(cssW * dpr);
+    el.currentCanvas.height = Math.round(cssH * dpr);
+
+    const histW = Math.max(1, el.historyCanvas.clientWidth);
+    const histH = Math.max(1, el.historyCanvas.clientHeight);
+    el.historyCanvas.width = Math.round(histW * dpr);
+    el.historyCanvas.height = Math.round(histH * dpr);
+
+    // Número de células adaptativo. Un móvil de 390 px queda alrededor de 90.
+    const count = Math.max(41, Math.round(cssW / TARGET_CELL_PX));
+
+    if (old.length && preserve){
+      const next = new Array(count).fill(0);
+      // Re-muestreo centrado sencillo.
+      for(let i=0;i<count;i++){
+        const src = Math.floor(i * old.length / count);
+        next[i] = old[Math.min(src, old.length-1)];
+      }
+      cells = next;
+    } else {
+      cells = new Array(count).fill(0);
+      cells[Math.floor(count/2)] = 1;
+    }
+
+    generation = 0;
+    clearHistory();
+    drawCurrent();
+    drawHistoryRow(cells, 0);
+    updateLabels();
+  }
+
+  function colors(){
+    return [el.color0.value, el.color1.value];
+  }
+
+  function drawCurrent(){
+    const w = el.currentCanvas.width;
+    const h = el.currentCanvas.height;
+    const cw = w / cells.length;
+    const cs = colors();
+
+    cctx.fillStyle = "#0a1020";
+    cctx.fillRect(0,0,w,h);
+
+    for(let i=0;i<cells.length;i++){
+      cctx.fillStyle = cs[cells[i]];
+      cctx.fillRect(Math.floor(i*cw), 0, Math.ceil(cw)+1, h);
+    }
+
+    // líneas finas solo si hay ancho suficiente
+    if(cw > 7){
+      cctx.strokeStyle = "rgba(0,0,0,.17)";
+      cctx.lineWidth = 1;
+      for(let i=1;i<cells.length;i++){
+        const x = Math.round(i*cw)+.5;
+        cctx.beginPath(); cctx.moveTo(x,0); cctx.lineTo(x,h); cctx.stroke();
+      }
+    }
+  }
+
+  function clearHistory(){
+    hctx.fillStyle = colors()[0];
+    hctx.fillRect(0,0,el.historyCanvas.width,el.historyCanvas.height);
+  }
+
+  function rowHeight(){
+    // Cada generación ocupa una altura equivalente al ancho de una célula:
+    // produce la típica retícula espacio-tiempo.
+    return Math.max(1, el.historyCanvas.width / cells.length);
+  }
+
+  function maxRows(){
+    return Math.ceil(el.historyCanvas.height / rowHeight());
+  }
+
+  function drawHistoryRow(state, row){
+    const w = el.historyCanvas.width;
+    const rh = rowHeight();
+    const y = row * rh;
+    const cw = w / state.length;
+    const cs = colors();
+
+    for(let i=0;i<state.length;i++){
+      hctx.fillStyle = cs[state[i]];
+      hctx.fillRect(Math.floor(i*cw), Math.floor(y), Math.ceil(cw)+1, Math.ceil(rh)+1);
+    }
+  }
+
+  function evolve(state){
+    const n = state.length;
+    const next = new Array(n);
+    for(let i=0;i<n;i++){
+      // frontera periódica (anillo)
+      const L = state[(i - 1 + n) % n];
+      const C = state[i];
+      const R = state[(i + 1) % n];
+      const code = (L << 2) | (C << 1) | R; // 0..7
+      next[i] = (rule >> code) & 1;          // bit 7->111 ... bit 0->000
+    }
+    return next;
+  }
+
+  function step(){
+    cells = evolve(cells);
+    generation++;
+    drawCurrent();
+
+    const rows = maxRows();
+    if(generation < rows){
+      drawHistoryRow(cells, generation);
+    } else {
+      // Al llenar la pantalla, desplaza la historia una fila hacia arriba.
+      const rh = Math.max(1, Math.round(rowHeight()));
+      const W = el.historyCanvas.width, H = el.historyCanvas.height;
+      const img = hctx.getImageData(0, rh, W, Math.max(1, H-rh));
+      hctx.putImageData(img, 0, 0);
+      hctx.fillStyle = colors()[0];
+      hctx.fillRect(0, H-rh, W, rh);
+      drawHistoryRow(cells, Math.floor((H-rh)/rowHeight()));
+    }
+    updateLabels();
+  }
+
+  function updateLabels(){
+    el.generationLabel.textContent = `t = ${generation} · ${cells.length} células`;
+  }
+
+  function setRunning(on){
+    running = on;
+    el.playBtn.textContent = running ? "⏸" : "▶";
+    el.playBtn.classList.toggle("active", running);
+    if(timer) clearInterval(timer);
+    timer = null;
+    if(running){
+      timer = setInterval(step, Number(el.speed.value));
+    }
+  }
+
+  function restartTimerIfNeeded(){
+    if(running) setRunning(true);
+  }
+
+  function restartHistoryFromCurrent(){
+    generation = 0;
+    clearHistory();
+    drawCurrent();
+    drawHistoryRow(cells,0);
+    updateLabels();
+  }
+
+  function singleSeed(){
+    cells.fill(0);
+    cells[Math.floor(cells.length/2)] = 1;
+    restartHistoryFromCurrent();
+  }
+
+  function randomSeed(){
+    for(let i=0;i<cells.length;i++) cells[i] = Math.random() < .5 ? 0 : 1;
+    restartHistoryFromCurrent();
+  }
+
+  function clearSeed(){
+    cells.fill(0);
+    restartHistoryFromCurrent();
+  }
+
+  function cellAtPointer(evt){
+    const rect = el.currentCanvas.getBoundingClientRect();
+    const x = Math.max(0, Math.min(rect.width - 0.001, evt.clientX - rect.left));
+    return Math.floor(x / rect.width * cells.length);
+  }
+
+  function paintCell(evt, first=false){
+    const i = cellAtPointer(evt);
+    if(first) dragValue = cells[i] ? 0 : 1;
+    cells[i] = dragValue;
+    drawCurrent();
+  }
+
+  el.currentCanvas.addEventListener("pointerdown", evt => {
+    dragging = true;
+    el.currentCanvas.setPointerCapture(evt.pointerId);
+    paintCell(evt, true);
+  });
+  el.currentCanvas.addEventListener("pointermove", evt => {
+    if(dragging) paintCell(evt, false);
+  });
+  el.currentCanvas.addEventListener("pointerup", evt => {
+    dragging = false;
+    restartHistoryFromCurrent();
+  });
+  el.currentCanvas.addEventListener("pointercancel", () => dragging=false);
+
+  el.ruleNumber.addEventListener("input", () => {
+    rule = clampRule(el.ruleNumber.value);
+    el.ruleNumber.value = rule;
+    syncRuleUI();
+    restartHistoryFromCurrent();
+  });
+
+  el.speed.addEventListener("input", restartTimerIfNeeded);
+  el.playBtn.addEventListener("click", () => setRunning(!running));
+  el.stepBtn.addEventListener("click", () => { if(running) setRunning(false); step(); });
+  el.singleBtn.addEventListener("click", singleSeed);
+  el.randomBtn.addEventListener("click", randomSeed);
+  el.clearBtn.addEventListener("click", clearSeed);
+
+  [el.color0, el.color1].forEach(inp => {
+    inp.addEventListener("input", () => {
+      drawCurrent();
+      restartHistoryFromCurrent();
+    });
+  });
+
+  let resizeDebounce;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeDebounce);
+    resizeDebounce = setTimeout(() => resizeCanvases(true), 120);
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if(document.hidden && running) setRunning(false);
+  });
+
+  buildRuleGrid();
+  syncRuleUI();
+
+  requestAnimationFrame(() => resizeCanvases(false));
+})();
+</script>
+</body>
+</html>
